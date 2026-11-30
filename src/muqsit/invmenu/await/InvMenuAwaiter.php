@@ -27,7 +27,7 @@ final class InvMenuAwaiter{
 	/** @var array<int, array<int, array{Closure(DeterministicInvMenuTransaction) : void, Closure(AwaitInvMenuException) : void}>> */
 	private array $transaction_waiters = [];
 
-	private PlayerManager $player_manager;
+	readonly private PlayerManager $player_manager;
 
 	public function __construct(InvMenu $menu){
 		$this->menu = WeakReference::create($menu);
@@ -45,7 +45,7 @@ final class InvMenuAwaiter{
 	public function await(Player $player, ?string $name = null) : Generator{
 		$menu = $this->menu->get();
 		if($menu === null){
-			return;
+			throw new AwaitInvMenuException("Menu has been destroyed", AwaitInvMenuException::REASON_SEND_FAILED);
 		}
 		if(!$player->isConnected() || $this->player_manager->getNullable($player) === null){
 			throw new AwaitInvMenuException("Player {$player->getName()} is not connected", AwaitInvMenuException::REASON_PLAYER_DISCONNECTED);
@@ -80,7 +80,7 @@ final class InvMenuAwaiter{
 		$player_id = $player->getId();
 		$waiter_id = $this->next_waiter_id++;
 		try{
-			yield from Await::promise(function(Closure $resolve, $reject) use($player_id, $waiter_id) : void{
+			yield from Await::promise(function(Closure $resolve) use($player_id, $waiter_id) : void{
 				$this->close_waiters[$player_id][$waiter_id] = $resolve;
 			});
 		}finally{
@@ -101,7 +101,10 @@ final class InvMenuAwaiter{
 		}
 
 		$menu = $this->menu->get();
-		if($menu !== null && $session->current?->menu !== $menu){
+		if($menu === null){
+			throw new AwaitInvMenuException("Menu has been destroyed", AwaitInvMenuException::REASON_SEND_FAILED);
+		}
+		if($session->current?->menu !== $menu){
 			yield from $this->await($player, $name);
 		}
 
@@ -126,14 +129,14 @@ final class InvMenuAwaiter{
 	public function resolveTransaction(Player $player, DeterministicInvMenuTransaction $transaction) : void{
 		$player_id = $player->getId();
 
-        if(isset($this->transaction_waiters[$player_id])){
-            $waiters = $this->transaction_waiters[$player_id] ?? [];
-            unset($this->transaction_waiters[$player_id]);
+		if(isset($this->transaction_waiters[$player_id])){
+			$waiters = $this->transaction_waiters[$player_id];
+			unset($this->transaction_waiters[$player_id]);
 
-            foreach($waiters as [$resolve, $_]){
-                $resolve($transaction);
-            }
-        }
+			foreach($waiters as [$resolve, $_]){
+				$resolve($transaction);
+			}
+		}
 	}
 
 	public function onClose(Player $player) : void{
