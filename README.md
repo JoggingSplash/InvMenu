@@ -161,8 +161,62 @@ $menu->setInventoryCloseListener(function(Player $player, Inventory $inventory) 
 Inventory close listener is fired during both—server-initiated requests (i.e., `$player->removeCurrentWindow()`) and
 when the player closes the inventory on their end.
 
+## Await functions
+
+Three awaitable methods are available on `InvMenu`:
+- `InvMenu::await(Player $player, ?string $name = null) : Generator` — Sends the menu and resolves once `$player` opens it. Throws `AwaitInvMenuException` if sending fails or `$player` disconnects.
+- `InvMenu::awaitClose(Player $player) : Generator` — Resolves when `$player` closes this menu (client-side, via `$player->removeCurrentWindow()`, or on disconnect). Throws `AwaitInvMenuException` if `$player` is disconnected or not currently viewing this menu.
+- `InvMenu::awaitTransaction(Player $player, ?string $name = null) : Generator` — Sends the menu first if `$player` is not viewing it yet, then resolves with the next `DeterministicInvMenuTransaction` from `$player`. Throws `AwaitInvMenuException` if sending fails, `$player` closes the menu, or `$player` disconnects.
+
+## NOTE
+> The `awaitTransaction()` is designed for **read-only menus**: transactions are automatically discarded and returned as `DeterministicInvMenuTransaction` (so `continue()` and `discard()` cannot be used). While an `awaitTransaction()` waiter is pending for a player, that player's transactions are delivered to the waiter without invoking `setListener()`. Any transactions occurring while the coroutine is suspended on a different `yield` between `awaitTransaction()` calls are not buffered.
+
+You can inspect `$e->getReason()` (or `$e->getCode()`) on `AwaitInvMenuException` using its constants: `REASON_SEND_FAILED`, `REASON_MENU_CLOSED`, `REASON_PLAYER_DISCONNECTED`, and `REASON_NOT_VIEWING`.
+
+### Examples
+Reusable menu where each totem represents an online player:
+```php
+Await::f2c(function() use($player) : Generator{
+	$menu = InvMenu::create(InvMenu::TYPE_CHEST);
+	while(true){
+		$players = array_values($player->getServer()->getOnlinePlayers());
+		$menu->getInventory()->setContents(array_map(fn($p) => VanillaItems::TOTEM(), $players));
+
+		try{
+			$transaction = yield from $menu->awaitTransaction($player);
+		}catch(AwaitInvMenuException $e){
+			break;
+		}
+
+		$selected = $players[$transaction->getAction()->getSlot()];
+		$player->sendToast($selected->getName(), "You selected this player.");
+	}
+});
+```
+
+Countdown that stops early if the player closes the menu:
+```php
+function sleep(Plugin $plugin, int $ticks) : Generator{
+	yield from Await::promise(function(Closure $resolve) use($plugin, $ticks) : void{
+		$plugin->getScheduler()->scheduleDelayedTask(new ClosureTask($resolve), $ticks);
+	});
+}
+
+Await::f2c(function() use($plugin, $player) : Generator{
+	$menu = InvMenu::create(InvMenu::TYPE_CHEST);
+	yield from $menu->await($player);
+	for($i = 10; $i > 0; $i--){
+		$menu->getInventory()->setItem(22, VanillaItems::ARROW()->setCount($i));
+		[$k] = yield from Await::race([sleep($plugin, 20), $menu->awaitClose($player)]);
+		if($k === 1){
+			break;
+		}
+	}
+});
+```
+
 ## Advanced usage: Register a custom InvMenuType
-> [!IMPORTANT]
+
 > PocketMine does not register a dispenser block. As of PocketMine v5, the task of registering missing vanilla blocks is
 > excessively laborious and hence beyond the scope of this guide. [pmmp/RegisterBlocksDemoPM5](https://github.com/pmmp/RegisterBlocksDemoPM5)
 > has a nice guide on how to achieve this. **Still overwhelmed?** I wrote a [drag-n-drop example plugin](https://gist.github.com/Muqsit/8884e0f75b317c332a56e01740bbfe98)

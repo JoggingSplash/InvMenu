@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace muqsit\invmenu;
 
 use Closure;
+use Generator;
 use LogicException;
+use muqsit\invmenu\await\AwaitInvMenuException;
+use muqsit\invmenu\await\InvMenuAwaiter;
 use muqsit\invmenu\inventory\SharedInvMenuSynchronizer;
 use muqsit\invmenu\session\InvMenuInfo;
 use muqsit\invmenu\session\PlayerWindowDispatcher;
@@ -52,6 +55,7 @@ class InvMenu implements InvMenuTypeIds{
 	protected ?Closure $inventory_close_listener = null;
 	protected Inventory $inventory;
 	protected ?SharedInvMenuSynchronizer $synchronizer = null;
+	protected ?InvMenuAwaiter $awaiter = null;
 
 	public function __construct(InvMenuType $type, ?Inventory $custom_inventory = null){
 		InvMenuHandler::isRegistered() || throw new LogicException("Tried creating menu before calling " . InvMenuHandler::class . "::register()");
@@ -148,8 +152,48 @@ class InvMenu implements InvMenuTypeIds{
 		}
 	}
 
+	private function getAwaiter() : InvMenuAwaiter{
+		return $this->awaiter ??= new InvMenuAwaiter($this);
+	}
+
+	/**
+	 * Sends the menu to $player and resolves once the player opens it.
+	 *
+	 * @throws AwaitInvMenuException if sending fails or the player is/becomes disconnected
+	 * @return Generator<mixed, mixed, mixed, void>
+	 */
+	public function await(Player $player, ?string $name = null) : Generator{
+		return $this->getAwaiter()->await($player, $name);
+	}
+
+	/**
+	 * Resolves when $player closes this menu (client-side, via removeCurrentWindow(), or on disconnect).
+	 *
+	 * @throws AwaitInvMenuException if the player is disconnected or not currently viewing this menu
+	 * @return Generator<mixed, mixed, mixed, void>
+	 */
+	public function awaitClose(Player $player) : Generator{
+		return $this->getAwaiter()->awaitClose($player);
+	}
+
+	/**
+	 * Sends the menu to $player if not already viewing it, then resolves with the next
+	 * read-only transaction from $player.
+	 *
+	 * @throws AwaitInvMenuException if sending fails, the player closes the menu, or the player disconnects
+	 * @return Generator<mixed, mixed, mixed, DeterministicInvMenuTransaction>
+	 */
+	public function awaitTransaction(Player $player, ?string $name = null) : Generator{
+		return $this->getAwaiter()->awaitTransaction($player, $name);
+	}
+
 	public function handleInventoryTransaction(Player $player, Item $out, Item $in, SlotChangeAction $action, InventoryTransaction $transaction) : InvMenuTransactionResult{
 		$inv_menu_txn = new SimpleInvMenuTransaction($player, $out, $in, $action, $transaction);
+		if($this->awaiter !== null && $this->awaiter->hasTransactionWaiters($player)){
+			$result = $inv_menu_txn->discard();
+			$this->awaiter->resolveTransaction($player, new DeterministicInvMenuTransaction($inv_menu_txn, $result));
+			return $result;
+		}
 		return $this->listener !== null ? ($this->listener)($inv_menu_txn) : $inv_menu_txn->continue();
 	}
 
@@ -157,5 +201,6 @@ class InvMenu implements InvMenuTypeIds{
 		if($this->inventory_close_listener !== null){
 			($this->inventory_close_listener)($player, $this->getInventory());
 		}
+		$this->awaiter?->onClose($player);
 	}
 }
