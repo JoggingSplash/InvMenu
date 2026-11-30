@@ -85,7 +85,7 @@ final class InvMenuAwaiter{
 			});
 		}finally{
 			unset($this->close_waiters[$player_id][$waiter_id]);
-			if(isset($this->close_waiters[$player_id]) && $this->close_waiters[$player_id] === []){
+			if(empty($this->close_waiters[$player_id])){
 				unset($this->close_waiters[$player_id]);
 			}
 		}
@@ -113,7 +113,7 @@ final class InvMenuAwaiter{
 			});
 		}finally{
 			unset($this->transaction_waiters[$player_id][$waiter_id]);
-			if(empty(isset($this->transaction_waiters[$player_id]))){
+			if(empty($this->transaction_waiters[$player_id])){
 				unset($this->transaction_waiters[$player_id]);
 			}
 		}

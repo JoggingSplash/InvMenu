@@ -21,7 +21,7 @@ final class InvMenuHandler{
 		!self::isRegistered() || throw new InvalidArgumentException("{$plugin->getName()} attempted to register " . self::class . " twice.");
 		self::$registrant = $plugin;
 		self::$type_registry = new InvMenuTypeRegistry();
-		self::$player_manager = new PlayerManager(self::getRegistrant());
+		self::$player_manager = new PlayerManager($plugin);
 		Server::getInstance()->getPluginManager()->registerEvents(new InvMenuEventHandler(self::getPlayerManager()), $plugin);
 	}
 

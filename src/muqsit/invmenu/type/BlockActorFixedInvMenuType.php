@@ -41,7 +41,7 @@ final class BlockActorFixedInvMenuType implements FixedInvMenuType{
 		}
 
 		$graphics = [new BlockActorInvMenuGraphic($this->block, $origin, BlockActorInvMenuGraphic::createTile($this->tile_id, $menu->getName()), $this->network_translator, $this->animation_duration)];
-		foreach(InvMenuTypeHelper::findConnectedBlocks("Chest", $position->getWorld(), $origin, Facing::HORIZONTAL) as $side){
+		foreach(InvMenuTypeHelper::findConnectedBlocks(InvMenuTypeHelper::CONNECTED_TILE_CHEST, $position->getWorld(), $origin, Facing::HORIZONTAL) as $side){
 			$graphics[] = new BlockInvMenuGraphic(VanillaBlocks::BARRIER(), $side);
 		}
 

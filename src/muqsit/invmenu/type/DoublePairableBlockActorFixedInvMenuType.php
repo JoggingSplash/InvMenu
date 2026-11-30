@@ -56,7 +56,7 @@ final class DoublePairableBlockActorFixedInvMenuType implements FixedInvMenuType
 				$this->network_translator,
 				$this->animation_duration
 			);
-			foreach(InvMenuTypeHelper::findConnectedBlocks("Chest", $world, $origin_pos, $connected_sides) as $side){
+			foreach(InvMenuTypeHelper::findConnectedBlocks(InvMenuTypeHelper::CONNECTED_TILE_CHEST, $world, $origin_pos, $connected_sides) as $side){
 				$graphics[] = new BlockInvMenuGraphic(VanillaBlocks::BARRIER(), $side);
 			}
 		}

@@ -16,6 +16,8 @@ final class InvMenuTypeHelper{
 	public const NETWORK_WORLD_Y_MIN = -64;
 	public const NETWORK_WORLD_Y_MAX = 320;
 
+    public const CONNECTED_TILE_CHEST = "Chest";
+
 	public static function getBehindPositionOffset(Player $player) : Vector3{
 		$offset = $player->getDirectionVector();
 		$size = $player->size;
@@ -37,7 +39,7 @@ final class InvMenuTypeHelper{
 	 * @return Generator<Vector3>
 	 */
 	public static function findConnectedBlocks(string $tile_id, World $world, Vector3 $position, array $sides) : Generator{
-		if($tile_id === "Chest"){
+		if($tile_id === self::CONNECTED_TILE_CHEST){
 			// setting a single chest at the spot of a pairable chest sends the client a double chest
 			// https://github.com/Muqsit/InvMenu/issues/207
 			foreach($sides as $side){
