@@ -12,10 +12,14 @@ use muqsit\invmenu\session\PlayerManager;
 use muqsit\invmenu\transaction\DeterministicInvMenuTransaction;
 use pocketmine\player\Player;
 use SOFe\AwaitGenerator\Await;
+use WeakReference;
 
 final class InvMenuAwaiter{
 
 	private int $next_waiter_id = 0;
+
+	/** @var WeakReference<InvMenu> */
+	readonly private WeakReference $menu;
 
 	/** @var array<int, array<int, Closure() : void>> */
 	private array $close_waiters = [];
@@ -23,24 +27,32 @@ final class InvMenuAwaiter{
 	/** @var array<int, array<int, array{Closure(DeterministicInvMenuTransaction) : void, Closure(AwaitInvMenuException) : void}>> */
 	private array $transaction_waiters = [];
 
-    private PlayerManager $player_manager;
+	private PlayerManager $player_manager;
 
-	public function __construct(
-		readonly private InvMenu $menu
-	){
-        $this->player_manager = InvMenuHandler::getPlayerManager();
-    }
+	public function __construct(InvMenu $menu){
+		$this->menu = WeakReference::create($menu);
+		$this->player_manager = InvMenuHandler::getPlayerManager();
+	}
+
+	public function destroy() : void{
+		$this->close_waiters = [];
+		$this->transaction_waiters = [];
+	}
 
 	/**
 	 * @return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
 	 */
 	public function await(Player $player, ?string $name = null) : Generator{
+		$menu = $this->menu->get();
+		if($menu === null){
+			return;
+		}
 		if(!$player->isConnected() || $this->player_manager->getNullable($player) === null){
 			throw new AwaitInvMenuException("Player {$player->getName()} is not connected", AwaitInvMenuException::REASON_PLAYER_DISCONNECTED);
 		}
 
-		yield from Await::promise(function(Closure $resolve, Closure $reject) use($player, $name) : void{
-			$this->menu->send($player, $name, static function(bool $success) use($player, $resolve, $reject) : void{
+		yield from Await::promise(static function(Closure $resolve, Closure $reject) use($menu, $player, $name) : void{
+			$menu->send($player, $name, static function(bool $success) use($player, $resolve, $reject) : void{
 				if($success){
 					$resolve();
 				}elseif(!$player->isConnected()){
@@ -56,11 +68,12 @@ final class InvMenuAwaiter{
 	 * @return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
 	 */
 	public function awaitClose(Player $player) : Generator{
+		$menu = $this->menu->get();
 		$session = $this->player_manager->getNullable($player);
 		if(!$player->isConnected() || $session === null){
 			throw new AwaitInvMenuException("Player {$player->getName()} is not connected", AwaitInvMenuException::REASON_PLAYER_DISCONNECTED);
 		}
-		if($session->current?->menu !== $this->menu){
+		if($menu === null || $session->current?->menu !== $menu){
 			throw new AwaitInvMenuException("Player {$player->getName()} is not viewing this menu", AwaitInvMenuException::REASON_NOT_VIEWING);
 		}
 
@@ -87,7 +100,8 @@ final class InvMenuAwaiter{
 			throw new AwaitInvMenuException("Player {$player->getName()} is not connected", AwaitInvMenuException::REASON_PLAYER_DISCONNECTED);
 		}
 
-		if($session->current?->menu !== $this->menu){
+		$menu = $this->menu->get();
+		if($menu !== null && $session->current?->menu !== $menu){
 			yield from $this->await($player, $name);
 		}
 

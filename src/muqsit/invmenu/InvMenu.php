@@ -66,6 +66,8 @@ class InvMenu implements InvMenuTypeIds{
 
 	public function __destruct(){
 		$this->setInventory(null);
+		$this->awaiter?->destroy();
+		$this->awaiter = null;
 	}
 
 	public function getName() : ?string{
