@@ -23,6 +23,7 @@ use pocketmine\inventory\transaction\action\SlotChangeAction;
 use pocketmine\inventory\transaction\InventoryTransaction;
 use pocketmine\item\Item;
 use pocketmine\player\Player;
+use SOFe\AwaitGenerator\Await;
 
 class InvMenu implements InvMenuTypeIds{
 
@@ -162,7 +163,8 @@ class InvMenu implements InvMenuTypeIds{
 	 * Sends the menu to $player and resolves once the player opens it.
 	 *
 	 * @throws AwaitInvMenuException if sending fails or the player is/becomes disconnected
-	 * @return Generator<mixed, mixed, mixed, void>
+	 * @return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
+	 * @phpstan-return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
 	 */
 	public function await(Player $player, ?string $name = null) : Generator{
 		return $this->getAwaiter()->await($player, $name);
@@ -172,7 +174,8 @@ class InvMenu implements InvMenuTypeIds{
 	 * Resolves when $player closes this menu (client-side, via removeCurrentWindow(), or on disconnect).
 	 *
 	 * @throws AwaitInvMenuException if the player is disconnected or not currently viewing this menu
-	 * @return Generator<mixed, mixed, mixed, void>
+	 * @return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
+	 * @phpstan-return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, void>
 	 */
 	public function awaitClose(Player $player) : Generator{
 		return $this->getAwaiter()->awaitClose($player);
@@ -183,7 +186,8 @@ class InvMenu implements InvMenuTypeIds{
 	 * read-only transaction from $player.
 	 *
 	 * @throws AwaitInvMenuException if sending fails, the player closes the menu, or the player disconnects
-	 * @return Generator<mixed, mixed, mixed, DeterministicInvMenuTransaction>
+	 * @return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, DeterministicInvMenuTransaction>
+	 * @phpstan-return Generator<mixed, Await::RESOLVE|null|Await::RESOLVE_MULTI|Await::REJECT|Await::ONCE|Await::ALL|Await::RACE|Generator, mixed, DeterministicInvMenuTransaction>
 	 */
 	public function awaitTransaction(Player $player, ?string $name = null) : Generator{
 		return $this->getAwaiter()->awaitTransaction($player, $name);
