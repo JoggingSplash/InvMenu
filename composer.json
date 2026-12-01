@@ -4,8 +4,10 @@
     "type": "library",
     "license": "GPL-3.0",
     "require": {
-        "pocketmine/pocketmine-mp": "^5.0.0",
         "sof3/await-generator": "^3.6"
+    },
+    "require-dev": {
+        "pocketmine/pocketmine-mp": "^5.0.0"
     },
     "autoload": {
         "classmap": ["src"]
